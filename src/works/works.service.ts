@@ -6,11 +6,12 @@ import {
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
-import { WorkDto } from './dto/work.dto';
+import { MuseumDto, WorkDto } from './dto/work.dto';
 
 @Injectable()
 export class WorksService {
-  private readonly museumName = 'Musée Guimet';
+  private readonly museumName = 'Musée Bourdelle';
+  private readonly museumLrefAdlib = '5';
 
   constructor(
     private readonly httpService: HttpService,
@@ -27,13 +28,24 @@ export class WorksService {
     }
 
     const query = `
-      query WorksByMuseum($museum: String!) {
-        search(query: "", filters: [{ field: "museum", values: [$museum] }]) {
-          results {
-            id
-            title
-            absolutePath
-            museum
+      {
+        nodeQuery(
+          filter: { conditions: [
+            { field: "field_musee.entity.field_lref_adlib", value: "${this.museumLrefAdlib}" },
+            { field: "type", value: "oeuvre" }
+          ] }
+          sort: [
+            { field: "created", direction: ASC }
+          ]
+          limit: 20
+        ) {
+          count
+          entities {
+            entityUuid
+            ... on NodeOeuvre {
+              title
+              fieldLrefAdlib
+            }
           }
         }
       }
@@ -42,7 +54,7 @@ export class WorksService {
     try {
       const response = await this.httpService.axiosRef.post(
         '',
-        { query, variables: { museum: this.museumName } },
+        { query },
         {
           headers: {
             'Content-Type': 'application/json',
@@ -51,10 +63,76 @@ export class WorksService {
         },
       );
 
-      const rawResults = response.data?.data?.search?.results ?? [];
+      const rawResults = response.data?.data?.nodeQuery?.entities ?? [];
       return rawResults
         .map((raw: unknown) => this.mapWork(raw))
         .filter((work): work is WorkDto => Boolean(work));
+    } catch (error) {
+      throw new HttpException(
+        'Erreur lors de l’appel à l’API Paris Musées',
+        HttpStatus.BAD_GATEWAY,
+        { cause: error instanceof Error ? error : undefined },
+      );
+    }
+  }
+
+  async getAllMuseums(): Promise<MuseumDto[]> {
+    const token = this.configService.get<string>('PARISMUSEES_API_TOKEN');
+
+    if (!token) {
+      throw new InternalServerErrorException(
+        'PARISMUSEES_API_TOKEN manquant pour appeler Paris Musées',
+      );
+    }
+
+    const query = `
+      {
+        taxonomyTermQuery(
+          filter: { conditions: [{ field: "vid", value: "musee" }] }
+          limit: 20
+        ) {
+          count
+          entities {
+            entityUuid
+            entityLabel
+            entityType
+            ... on TaxonomyTermMusee {
+              fieldLrefAdlib
+              fieldMuseeCode
+              fieldMuseeLogo {
+                url
+              }
+              fieldMuseeTitreCourt
+              fieldAdresse {
+                countryCode
+                locality
+                postalCode
+                addressLine1
+                addressLine2
+              }
+            }
+          }
+        }
+      }
+    `;
+
+    try {
+      const response = await this.httpService.axiosRef.post(
+        '',
+        { query },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'auth-token': token,
+          },
+        },
+      );
+
+      const entities = response.data?.data?.taxonomyTermQuery?.entities ?? [];
+
+      return entities
+        .map((raw: unknown) => this.mapMuseum(raw))
+        .filter((museum): museum is MuseumDto => Boolean(museum));
     } catch (error) {
       throw new HttpException(
         'Erreur lors de l’appel à l’API Paris Musées',
@@ -70,27 +148,103 @@ export class WorksService {
     }
 
     const candidate = raw as Record<string, unknown>;
-    const id = candidate.id?.toString() ?? '';
+    const id =
+      typeof candidate.entityUuid === 'string'
+        ? candidate.entityUuid
+        : (candidate.id?.toString() ?? '');
     const title = typeof candidate.title === 'string' ? candidate.title : '';
+    const refAdlib =
+      typeof candidate.fieldLrefAdlib === 'string'
+        ? candidate.fieldLrefAdlib
+        : '';
+    const museum = this.museumName;
     const absolutePath =
       typeof candidate.absolutePath === 'string'
         ? candidate.absolutePath
-        : '';
-    const museum =
-      typeof candidate.museum === 'string'
-        ? candidate.museum
-        : this.museumName;
+        : undefined;
 
-    if (!title || !absolutePath) {
+    if (!title || !id || !refAdlib) {
       return null;
     }
 
     return {
       id,
       title,
-      absolutePath,
+      refAdlib,
       museum,
+      absolutePath,
+    };
+  }
+
+  private mapMuseum(raw: unknown): MuseumDto | null {
+    if (!raw || typeof raw !== 'object') {
+      return null;
+    }
+
+    const entity = raw as Record<string, unknown>;
+    const entityUuid =
+      typeof entity.entityUuid === 'string' ? entity.entityUuid : '';
+    const entityLabel =
+      typeof entity.entityLabel === 'string' ? entity.entityLabel : '';
+    const entityType =
+      typeof entity.entityType === 'string' ? entity.entityType : '';
+    const code =
+      typeof entity.fieldMuseeCode === 'string'
+        ? entity.fieldMuseeCode
+        : undefined;
+    const shortTitle =
+      typeof entity.fieldMuseeTitreCourt === 'string'
+        ? entity.fieldMuseeTitreCourt
+        : undefined;
+    const logoUrl =
+      entity.fieldMuseeLogo &&
+      typeof entity.fieldMuseeLogo === 'object' &&
+      typeof (entity.fieldMuseeLogo as Record<string, unknown>).url === 'string'
+        ? ((entity.fieldMuseeLogo as Record<string, unknown>).url as string)
+        : undefined;
+
+    const addressObj =
+      entity.fieldAdresse && typeof entity.fieldAdresse === 'object'
+        ? (entity.fieldAdresse as Record<string, unknown>)
+        : undefined;
+
+    const address = addressObj
+      ? {
+          countryCode:
+            typeof addressObj.countryCode === 'string'
+              ? addressObj.countryCode
+              : undefined,
+          locality:
+            typeof addressObj.locality === 'string'
+              ? addressObj.locality
+              : undefined,
+          postalCode:
+            typeof addressObj.postalCode === 'string'
+              ? addressObj.postalCode
+              : undefined,
+          addressLine1:
+            typeof addressObj.addressLine1 === 'string'
+              ? addressObj.addressLine1
+              : undefined,
+          addressLine2:
+            typeof addressObj.addressLine2 === 'string'
+              ? addressObj.addressLine2
+              : undefined,
+        }
+      : undefined;
+
+    if (!entityUuid || !entityLabel || !entityType) {
+      return null;
+    }
+
+    return {
+      entityUuid,
+      entityLabel,
+      entityType,
+      code,
+      shortTitle,
+      logoUrl,
+      address,
     };
   }
 }
-

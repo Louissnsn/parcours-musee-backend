@@ -36,18 +36,17 @@ describe('App (e2e)', () => {
       .expect('Hello World!');
   });
 
-  it('/works/museum/guimet (GET)', async () => {
+  it('/works/museum/bourdelle (GET)', async () => {
     nock('https://apicollections.parismusees.paris.fr')
       .post('/graphql')
       .reply(200, {
         data: {
-          search: {
-            results: [
+          nodeQuery: {
+            entities: [
               {
-                id: '1',
+                entityUuid: 'uuid-1',
                 title: 'Oeuvre test',
-                absolutePath: '/oeuvre/1',
-                museum: 'Musée Guimet',
+                fieldLrefAdlib: '5',
               },
             ],
           },
@@ -55,16 +54,66 @@ describe('App (e2e)', () => {
       });
 
     const response = await request(app.getHttpServer()).get(
-      '/works/museum/guimet',
+      '/works/museum/bourdelle',
     );
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
       {
-        id: '1',
+        id: 'uuid-1',
         title: 'Oeuvre test',
-        absolutePath: '/oeuvre/1',
-        museum: 'Musée Guimet',
+        refAdlib: '5',
+        museum: 'Musée Bourdelle',
+        absolutePath: undefined,
+      },
+    ]);
+  });
+
+  it('/works/museums (GET)', async () => {
+    nock('https://apicollections.parismusees.paris.fr')
+      .post('/graphql')
+      .reply(200, {
+        data: {
+          taxonomyTermQuery: {
+            entities: [
+              {
+                entityUuid: 'uuid-1',
+                entityLabel: 'Musée A',
+                entityType: 'taxonomy_term--musee',
+                fieldMuseeCode: 'A1',
+                fieldMuseeTitreCourt: 'MA',
+                fieldMuseeLogo: { url: 'https://example.com/logo.png' },
+                fieldAdresse: {
+                  countryCode: 'FR',
+                  locality: 'Paris',
+                  postalCode: '75001',
+                  addressLine1: '1 rue du test',
+                  addressLine2: null,
+                },
+              },
+            ],
+          },
+        },
+      });
+
+    const response = await request(app.getHttpServer()).get('/works/museums');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([
+      {
+        entityUuid: 'uuid-1',
+        entityLabel: 'Musée A',
+        entityType: 'taxonomy_term--musee',
+        code: 'A1',
+        shortTitle: 'MA',
+        logoUrl: 'https://example.com/logo.png',
+        address: {
+          countryCode: 'FR',
+          locality: 'Paris',
+          postalCode: '75001',
+          addressLine1: '1 rue du test',
+          addressLine2: undefined,
+        },
       },
     ]);
   });
