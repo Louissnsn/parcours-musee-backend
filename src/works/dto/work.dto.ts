@@ -4,4 +4,3 @@ export interface WorkDto {
   absolutePath: string;
   museum: string;
 }
-

@@ -5,10 +5,7 @@ import { AppService } from './app.service';
 import { WorksModule } from './works/works.module';
 
 @Module({
-  imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
-    WorksModule,
-  ],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), WorksModule],
   controllers: [AppController],
   providers: [AppService],
 })

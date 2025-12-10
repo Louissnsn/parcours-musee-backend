@@ -11,4 +11,3 @@ export class WorksController {
     return this.worksService.getAllWorksFromMuseum();
   }
 }
-

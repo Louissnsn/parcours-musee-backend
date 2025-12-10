@@ -17,4 +17,3 @@ import { WorksController } from './works.controller';
   exports: [WorksService],
 })
 export class WorksModule {}
-
