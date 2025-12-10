@@ -3,6 +3,7 @@ import {
   HttpStatus,
   Injectable,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
@@ -12,6 +13,7 @@ import { MuseumDto, WorkDto } from './dto/work.dto';
 export class WorksService {
   private readonly museumName = 'Musée Bourdelle';
   private readonly museumLrefAdlib = '5';
+  private readonly logger = new Logger(WorksService.name);
 
   constructor(
     private readonly httpService: HttpService,
@@ -26,6 +28,10 @@ export class WorksService {
         'PARISMUSEES_API_TOKEN manquant pour appeler Paris Musées',
       );
     }
+
+    this.logger.debug(
+      `getAllWorksFromMuseum: musée="${this.museumName}", lref="${this.museumLrefAdlib}"`,
+    );
 
     const query = `
       {
@@ -64,6 +70,9 @@ export class WorksService {
       );
 
       const rawResults = response.data?.data?.nodeQuery?.entities ?? [];
+      this.logger.debug(
+        `getAllWorksFromMuseum: résultats=${rawResults.length}`,
+      );
       return rawResults
         .map((raw: unknown) => this.mapWork(raw))
         .filter((work): work is WorkDto => Boolean(work));
