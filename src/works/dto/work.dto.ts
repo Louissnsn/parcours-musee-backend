@@ -6,6 +6,16 @@ export interface WorkDto {
   absolutePath?: string;
 }
 
+export interface CachedWorkDto extends WorkDto {
+  type?: 'peinture' | 'sculpture' | 'autre';
+  date?: string;
+  author?: string;
+  technique?: string;
+  support?: string;
+  imageUrl?: string;
+  cachedAt: Date;
+}
+
 export interface MuseumDto {
   entityUuid: string;
   entityLabel: string;

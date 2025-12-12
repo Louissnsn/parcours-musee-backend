@@ -1,13 +1,13 @@
 import { Controller, Get } from '@nestjs/common';
 import { WorksService } from './works.service';
-import { MuseumDto, WorkDto } from './dto/work.dto';
+import { CachedWorkDto, MuseumDto } from './dto/work.dto';
 
 @Controller('works')
 export class WorksController {
   constructor(private readonly worksService: WorksService) {}
 
   @Get('museum/bourdelle')
-  async getAllWorksFromOneMuseum(): Promise<WorkDto[]> {
+  async getAllWorksFromOneMuseum(): Promise<CachedWorkDto[]> {
     return this.worksService.getAllWorksFromMuseum();
   }
 

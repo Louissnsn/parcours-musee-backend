@@ -47,6 +47,22 @@ describe('App (e2e)', () => {
                 entityUuid: 'uuid-1',
                 title: 'Oeuvre test',
                 fieldLrefAdlib: '5',
+                fieldOeuvreDate: '1920',
+                fieldOeuvreAuteur: {
+                  entity: {
+                    name: 'Antoine Bourdelle',
+                  },
+                },
+                fieldOeuvreTechnique: 'Bronze',
+                fieldOeuvreSupport: 'Bronze',
+                fieldOeuvreType: {
+                  entity: {
+                    name: 'Sculpture',
+                  },
+                },
+                fieldOeuvreImage: {
+                  url: 'https://example.com/image.jpg',
+                },
               },
             ],
           },
@@ -58,15 +74,47 @@ describe('App (e2e)', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual([
-      {
-        id: 'uuid-1',
-        title: 'Oeuvre test',
-        refAdlib: '5',
-        museum: 'Musée Bourdelle',
-        absolutePath: undefined,
-      },
-    ]);
+    expect(response.body).toBeInstanceOf(Array);
+    expect(response.body.length).toBeGreaterThan(0);
+    expect(response.body[0]).toMatchObject({
+      id: 'uuid-1',
+      title: 'Oeuvre test',
+      refAdlib: '5',
+      museum: 'Musée Bourdelle',
+    });
+    expect(response.body[0]).toHaveProperty('cachedAt');
+  });
+
+  it('/works/museum/bourdelle (GET) - utilise le cache au deuxième appel', async () => {
+    // Premier appel - API
+    nock('https://apicollections.parismusees.paris.fr')
+      .post('/graphql')
+      .once()
+      .reply(200, {
+        data: {
+          nodeQuery: {
+            entities: [
+              {
+                entityUuid: 'uuid-1',
+                title: 'Oeuvre test',
+                fieldLrefAdlib: '5',
+              },
+            ],
+          },
+        },
+      });
+
+    const firstResponse = await request(app.getHttpServer()).get(
+      '/works/museum/bourdelle',
+    );
+    expect(firstResponse.status).toBe(200);
+
+    // Deuxième appel - devrait utiliser le cache (pas d'appel API)
+    const secondResponse = await request(app.getHttpServer()).get(
+      '/works/museum/bourdelle',
+    );
+    expect(secondResponse.status).toBe(200);
+    expect(secondResponse.body).toEqual(firstResponse.body);
   });
 
   it('/works/museums (GET)', async () => {
