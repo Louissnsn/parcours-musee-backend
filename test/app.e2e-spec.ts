@@ -8,7 +8,9 @@ describe('App (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
+    // Utiliser un cache séparé pour les tests
     process.env.PARISMUSEES_API_TOKEN = 'test-token';
+    process.env.CACHE_DIR = 'cache-test';
     nock.disableNetConnect();
     nock.enableNetConnect('127.0.0.1');
 
@@ -27,6 +29,8 @@ describe('App (e2e)', () => {
   afterAll(async () => {
     nock.enableNetConnect();
     await app.close();
+    // Nettoyer le cache de test
+    delete process.env.CACHE_DIR;
   });
 
   it('/ (GET)', () => {
@@ -164,5 +168,46 @@ describe('App (e2e)', () => {
         },
       },
     ]);
+  });
+
+  it("DELETE /works/cache/:museumLref - vide le cache d'un musée", async () => {
+    // D'abord, créer un cache en appelant l'API
+    nock('https://apicollections.parismusees.paris.fr')
+      .post('/graphql')
+      .reply(200, {
+        data: {
+          nodeQuery: {
+            entities: [
+              {
+                entityUuid: 'uuid-1',
+                title: 'Oeuvre test',
+                fieldLrefAdlib: '5',
+              },
+            ],
+          },
+        },
+      });
+
+    await request(app.getHttpServer()).get('/works/museum/bourdelle');
+
+    // Vider le cache
+    const response = await request(app.getHttpServer()).delete(
+      '/works/cache/5',
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      message: 'Cache vidé pour le musée lref=5',
+      museumLref: '5',
+    });
+  });
+
+  it('DELETE /works/cache - vide tout le cache', async () => {
+    const response = await request(app.getHttpServer()).delete('/works/cache');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      message: 'Tous les caches ont été vidés',
+    });
   });
 });

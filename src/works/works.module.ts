@@ -11,7 +11,7 @@ import { WorksController } from './works.controller';
     CacheModule,
     HttpModule.register({
       baseURL: 'https://apicollections.parismusees.paris.fr/graphql',
-      timeout: 8000,
+      timeout: 60000, // 60 secondes pour permettre la récupération de toutes les œuvres
     }),
   ],
   controllers: [WorksController],

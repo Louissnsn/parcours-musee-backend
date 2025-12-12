@@ -48,6 +48,8 @@ lerna-debug.log*
 
 # Cache directory
 /cache
+/cache-test
+/cache-test-unit
 
 # Runtime data
 pids

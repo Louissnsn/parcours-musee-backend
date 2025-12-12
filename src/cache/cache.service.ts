@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { promises as fs } from 'fs';
 import { join } from 'path';
 import { CachedWorkDto } from '../works/dto/work.dto';
@@ -6,10 +7,14 @@ import { CachedWorkDto } from '../works/dto/work.dto';
 @Injectable()
 export class CacheService {
   private readonly logger = new Logger(CacheService.name);
-  private readonly cacheDir = join(process.cwd(), 'cache');
+  private readonly cacheDir: string;
   private readonly memoryCache = new Map<string, CachedWorkDto[]>();
 
-  constructor() {
+  constructor(private readonly configService: ConfigService) {
+    // Utiliser CACHE_DIR depuis l'environnement ou 'cache' par défaut
+    const cacheDirName = this.configService.get<string>('CACHE_DIR') || 'cache';
+    this.cacheDir = join(process.cwd(), cacheDirName);
+
     this.loadCacheFromDisk().catch((err) => {
       this.logger.warn(`Erreur lors du chargement du cache: ${err.message}`);
     });

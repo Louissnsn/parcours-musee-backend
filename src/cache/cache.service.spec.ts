@@ -1,26 +1,23 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { promises as fs } from 'fs';
-import { join } from 'path';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CacheService } from './cache.service';
 import { CachedWorkDto } from '../works/dto/work.dto';
 
 describe('CacheService', () => {
   let service: CacheService;
-  const cacheDir = join(process.cwd(), 'cache');
+  let configService: ConfigService;
 
   beforeEach(async () => {
-    // Nettoyer le cache avant chaque test
-    try {
-      await service?.clearCache();
-    } catch (err) {
-      // Ignorer si le service n'existe pas encore
-    }
+    // Utiliser un cache séparé pour les tests unitaires
+    process.env.CACHE_DIR = 'cache-test-unit';
 
     const module: TestingModule = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot()],
       providers: [CacheService],
     }).compile();
 
     service = module.get<CacheService>(CacheService);
+    configService = module.get<ConfigService>(ConfigService);
   });
 
   afterEach(async () => {
@@ -30,6 +27,11 @@ describe('CacheService', () => {
     } catch (err) {
       // Ignorer les erreurs de nettoyage
     }
+  });
+
+  afterAll(() => {
+    // Nettoyer la variable d'environnement
+    delete process.env.CACHE_DIR;
   });
 
   it('devrait être défini', () => {
@@ -107,4 +109,3 @@ describe('CacheService', () => {
     expect(await service.getWorks('6')).toBeNull();
   });
 });
-
